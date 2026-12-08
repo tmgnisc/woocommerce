@@ -985,9 +985,14 @@ add_filter( 'wp_prepare_attachment_for_js', 'wc_prepare_attachment_for_js' );
 
 /**
  * Track product views.
+ *
+ * Views are tracked on every single product page, not only when the legacy
+ * Recently Viewed Products widget is active: the Product Collection block's
+ * "Recently Viewed" collection reads the same cookie, and block themes have
+ * no classic widget area for the widget to be active in.
  */
 function wc_track_product_view() {
-	if ( ! is_singular( 'product' ) || ! is_active_widget( false, false, 'woocommerce_recently_viewed_products', true ) ) {
+	if ( ! is_singular( 'product' ) ) {
 		return;
 	}
 

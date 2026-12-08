@@ -15,6 +15,7 @@ import crossSells from './cross-sells';
 import featured from './featured';
 import handPicked from './hand-picked';
 import newArrivals from './new-arrivals';
+import recentlyViewed from './recently-viewed';
 import onSale from './on-sale';
 import productCollection from './product-collection';
 import related from './related';
@@ -30,6 +31,7 @@ const collections: BlockVariation[] = [
 	productCollection,
 	featured,
 	newArrivals,
+	recentlyViewed,
 	onSale,
 	bestSellers,
 	topRated,

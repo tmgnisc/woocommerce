@@ -53,6 +53,7 @@ class CollectionPresetsTest extends \WP_UnitTestCase {
 			'featured'           => array( 'featured' ),
 			'related categories' => array( 'related-categories' ),
 			'related tags'       => array( 'related-tags' ),
+			'recently viewed'    => array( 'recently-viewed' ),
 		);
 	}
 
@@ -68,6 +69,10 @@ class CollectionPresetsTest extends \WP_UnitTestCase {
 		$parsed_block  = Utils::get_base_parsed_block();
 		$expected_ids  = array();
 		$distractor_id = 0;
+		// Most presets scope the query to the controlled fixtures via post__in.
+		// The recently-viewed preset must not: its handler's post__in is the
+		// filter, and scoping here would mask the handler's own ordering.
+		$scope_to_fixtures = true;
 
 		switch ( $scenario ) {
 			case 'new-arrivals':
@@ -178,24 +183,62 @@ class CollectionPresetsTest extends \WP_UnitTestCase {
 				);
 				break;
 
+			case 'recently-viewed':
+				$first      = $this->create_product( $products, array( 'name' => 'Preset first viewed target' ) );
+				$second     = $this->create_product( $products, array( 'name' => 'Preset second viewed target' ) );
+				$third      = $this->create_product( $products, array( 'name' => 'Preset third viewed target' ) );
+				$distractor = $this->create_product( $products, array( 'name' => 'Preset never viewed distractor' ) );
+				// The cookie stores viewed IDs oldest first; the collection must
+				// show them most recently viewed first.
+				$_COOKIE['woocommerce_recently_viewed'] = implode(
+					'|',
+					array( $first->get_id(), $second->get_id(), $third->get_id() )
+				);
+				$expected_ids                           = array( $third->get_id(), $second->get_id(), $first->get_id() );
+				$distractor_id                          = $distractor->get_id();
+				$parsed_block['attrs']['collection']    = 'woocommerce/product-collection/recently-viewed';
+				$scope_to_fixtures                      = false;
+				break;
+
 			default:
 				$this->fail( "Unknown Product Collection preset scenario: {$scenario}" );
 		}
 
-		$fixture_ids                                = array_map(
+		$fixture_ids = array_map(
 			static function ( WC_Product $product ): int {
 				return $product->get_id();
 			},
 			$products
 		);
-		$parsed_block['attrs']['query']['post__in'] = $fixture_ids;
-		$query_args                                 = Utils::initialize_merged_query( $this->block_instance, $parsed_block );
-		$query                                      = new WP_Query( $query_args );
-		$actual_ids                                 = wp_list_pluck( $query->posts, 'ID' );
+		if ( $scope_to_fixtures ) {
+			$parsed_block['attrs']['query']['post__in'] = $fixture_ids;
+		}
+		$query_args = Utils::initialize_merged_query( $this->block_instance, $parsed_block );
+		unset( $_COOKIE['woocommerce_recently_viewed'] );
+		$query      = new WP_Query( $query_args );
+		$actual_ids = wp_list_pluck( $query->posts, 'ID' );
 
 		$this->assertNotEmpty( $actual_ids, 'The preset must return a controlled product.' );
 		$this->assertSame( $expected_ids, $actual_ids, 'The preset must return the exact ordered controlled products.' );
 		$this->assertNotContains( $distractor_id, $actual_ids, 'The controlled distractor must be excluded.' );
+	}
+
+	/**
+	 * @testdox Recently viewed preset returns no products when the shopper has not viewed any yet
+	 */
+	public function test_recently_viewed_preset_with_no_viewed_products_returns_nothing(): void {
+		$products = array();
+		$this->create_product( $products, array( 'name' => 'Preset never viewed product' ) );
+
+		unset( $_COOKIE['woocommerce_recently_viewed'] );
+
+		$parsed_block                        = Utils::get_base_parsed_block();
+		$parsed_block['attrs']['collection'] = 'woocommerce/product-collection/recently-viewed';
+		$query_args                          = Utils::initialize_merged_query( $this->block_instance, $parsed_block );
+		$query                               = new WP_Query( $query_args );
+		$actual_ids                          = wp_list_pluck( $query->posts, 'ID' );
+
+		$this->assertSame( array(), $actual_ids, 'The preset must return no products without viewed products.' );
 	}
 
 	/**

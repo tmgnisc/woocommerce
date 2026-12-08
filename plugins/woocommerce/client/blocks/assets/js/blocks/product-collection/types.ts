@@ -195,6 +195,7 @@ export enum CoreCollectionNames {
 	TOP_RATED = 'woocommerce/product-collection/top-rated',
 	HAND_PICKED = 'woocommerce/product-collection/hand-picked',
 	RELATED = 'woocommerce/product-collection/related',
+	RECENTLY_VIEWED = 'woocommerce/product-collection/recently-viewed',
 	UPSELLS = 'woocommerce/product-collection/upsells',
 	CROSS_SELLS = 'woocommerce/product-collection/cross-sells',
 	BY_CATEGORY = 'woocommerce/product-collection/by-category',

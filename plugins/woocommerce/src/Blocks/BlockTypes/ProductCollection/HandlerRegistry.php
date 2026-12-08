@@ -406,6 +406,27 @@ class HandlerRegistry {
 		);
 
 		$this->register_collection_handlers(
+			'woocommerce/product-collection/recently-viewed',
+			function () {
+				$viewed_product_ids = $this->get_recently_viewed_product_ids();
+
+				// No products should be shown if the shopper has not viewed any products yet.
+				if ( empty( $viewed_product_ids ) ) {
+					return array(
+						'post__in' => array( -1 ),
+					);
+				}
+
+				return array(
+					'post__in' => $viewed_product_ids,
+					// Order by the ID list itself so the most recently viewed product comes first.
+					// WP_Query ignores the `order` parameter for `post__in` ordering.
+					'orderby'  => 'post__in',
+				);
+			}
+		);
+
+		$this->register_collection_handlers(
 			'woocommerce/product-collection/cart-contents',
 			function ( $collection_args ) {
 				$cart_product_ids = $collection_args['cartProductIds'] ?? null;
@@ -470,6 +491,26 @@ class HandlerRegistry {
 			);
 		}
 		return $product_references;
+	}
+
+	/**
+	 * Get the IDs of the products the current shopper viewed, most recently viewed first.
+	 *
+	 * Product views are tracked in the `woocommerce_recently_viewed` cookie by
+	 * `wc_track_product_view()`, which stores IDs oldest first, so the list is
+	 * reversed here. Returns an empty array when the shopper has not viewed
+	 * any products yet.
+	 *
+	 * @return array<int> The viewed product IDs, most recent first.
+	 */
+	private function get_recently_viewed_product_ids() {
+		if ( empty( $_COOKIE['woocommerce_recently_viewed'] ) ) { // @codingStandardsIgnoreLine.
+			return array();
+		}
+
+		$viewed_products = wp_parse_id_list( (array) explode( '|', wp_unslash( $_COOKIE['woocommerce_recently_viewed'] ) ) ); // @codingStandardsIgnoreLine.
+
+		return array_reverse( $viewed_products );
 	}
 
 	/**
