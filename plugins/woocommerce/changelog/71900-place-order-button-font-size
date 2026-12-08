@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Make the checkout Place Order button match the size of other checkout buttons on themes like Ipsum.

@@ -3,6 +3,13 @@
 	// design that we want to retain these magic values)
 	padding: 18px 30px;
 
+	// Give the button its own font size instead of inheriting the theme's.
+	// Without this, themes that set a small base font size (e.g. Ipsum)
+	// shrink the checkout's most important button below the other
+	// checkout buttons. The medium preset is 18px on Ipsum and Twenty
+	// Twenty-Five, matching "Proceed to Checkout".
+	@include font-medium-locked;
+
 	display: flex;
 	justify-content: center;
 	align-items: center;
