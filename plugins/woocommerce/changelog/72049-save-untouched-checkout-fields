@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Save additional checkout fields left untouched at block checkout, so contact and order fields are stored the same way address fields are.

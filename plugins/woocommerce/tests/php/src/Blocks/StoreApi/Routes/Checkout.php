@@ -3176,6 +3176,107 @@ class Checkout extends \WP_Test_REST_TestCase {
 	}
 
 	/**
+	 * Untouched visible contact and order fields are saved on place-order with their
+	 * empty value — '' for text, '0' for an unticked checkbox — the same way address
+	 * fields are saved, instead of leaving no order meta at all.
+	 */
+	public function test_post_order_saves_untouched_additional_fields() {
+		$fields = array(
+			array(
+				'id'                => 'plugin-namespace/student-id',
+				'label'             => 'Student ID',
+				'location'          => 'address',
+				'type'              => 'text',
+				'required'          => true,
+				'sanitize_callback' => function ( $value ) {
+					return trim( $value );
+				},
+				'validate_callback' => function ( $value ) {
+					return strlen( $value ) > 3;
+				},
+			),
+			array(
+				'id'       => 'plugin-namespace/job-function',
+				'label'    => 'What is your main role at your company?',
+				'location' => 'contact',
+				'required' => false,
+				'type'     => 'text',
+			),
+			array(
+				'id'       => 'plugin-namespace/leave-on-porch',
+				'label'    => __( 'Please leave my package on the porch if I\'m not home', 'woocommerce' ),
+				'location' => 'order',
+				'type'     => 'checkbox',
+			),
+		);
+		array_map( 'woocommerce_register_additional_checkout_field', $fields );
+
+		// POST a place-order request the way the Checkout block sends it when the
+		// shopper never touches the contact and order fields: additional_fields
+		// present but empty.
+		$post_request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+		$post_request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+		$post_request->set_body_params(
+			array(
+				'billing_address'   => array(
+					'first_name'                  => 'Test',
+					'last_name'                   => 'User',
+					'company'                     => '',
+					'address_1'                   => '123 Test St',
+					'address_2'                   => '',
+					'city'                        => 'Test City',
+					'state'                       => 'CA',
+					'postcode'                    => '94016',
+					'country'                     => 'US',
+					'email'                       => 'testaccount@test.com',
+					'phone'                       => '5555555555',
+					'plugin-namespace/student-id' => '1234567890',
+				),
+				'shipping_address'  => array(
+					'first_name'                  => 'Test',
+					'last_name'                   => 'User',
+					'company'                     => '',
+					'address_1'                   => '123 Test St',
+					'address_2'                   => '',
+					'city'                        => 'Test City',
+					'state'                       => 'CA',
+					'postcode'                    => '94016',
+					'country'                     => 'US',
+					'phone'                       => '5555555555',
+					'plugin-namespace/student-id' => '1234567890',
+				),
+				'payment_method'    => 'bacs',
+				'additional_fields' => array(),
+				'expected_total'    => '3000',
+			)
+		);
+
+		$post_response = rest_get_server()->dispatch( $post_request );
+		$this->assertEquals( 200, $post_response->get_status(), print_r( $post_response->get_data(), true ) );
+
+		$order = wc_get_order( $post_response->get_data()['order_id'] );
+		$this->assertInstanceOf( \WC_Order::class, $order );
+
+		$this->assertSame( '', $order->get_meta( '_wc_other/plugin-namespace/job-function', true ) );
+		$this->assertSame( '0', $order->get_meta( '_wc_other/plugin-namespace/leave-on-porch', true ) );
+
+		// get_meta() returns '' for a missing key too, so prove the meta rows exist.
+		$meta_keys = array_map(
+			function ( $meta ) {
+				return $meta->key;
+			},
+			$order->get_meta_data()
+		);
+		$this->assertContains( '_wc_other/plugin-namespace/job-function', $meta_keys );
+		$this->assertContains( '_wc_other/plugin-namespace/leave-on-porch', $meta_keys );
+
+		$checkout_fields = Package::container()->get( CheckoutFields::class );
+		foreach ( $fields as $field ) {
+			$checkout_fields->deregister_checkout_field( $field['id'] );
+		}
+	}
+
+	/**
 	 * Test updating an order with invalid payment method.
 	 */
 	public function test_put_order_invalid_payment_method() {

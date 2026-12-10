@@ -419,7 +419,12 @@ trait CheckoutTrait {
 	/**
 	 * Resolve the additional checkout fields from the request and persist each one
 	 * via the supplied callback. Fields hidden by conditional logic that were still
-	 * posted are cleared (passed with an empty value).
+	 * posted are cleared (passed with an empty value). On place-order (POST) requests,
+	 * which carry the shopper's full additional-fields state, visible fields that were
+	 * not posted were left untouched, so they are saved with their empty value — ''
+	 * or '0' for an unticked checkbox — the same way address fields are saved.
+	 * Partial updates (PUT/PATCH) only carry changed fields, so they leave unposted
+	 * fields alone instead of clearing values set by an earlier request.
 	 *
 	 * @phpstan-param \WP_REST_Request<array<string, mixed>> $request
 	 *
@@ -446,6 +451,13 @@ trait CheckoutTrait {
 		foreach ( $additional_fields as $key => $field ) {
 			if ( isset( $field_values[ $key ] ) ) {
 				$persist( $key, $field_values[ $key ] );
+			} elseif ( 'POST' === $request->get_method() ) {
+				// An unticked checkbox posts as false, which storage normalizes to '0'.
+				$empty_value = '';
+				if ( 'checkbox' === ( $field['type'] ?? '' ) ) {
+					$empty_value = false;
+				}
+				$persist( $key, $empty_value );
 			}
 		}
 
