@@ -354,6 +354,71 @@ class WC_Checkout_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox String checkout fields posted as arrays are treated as empty and fail validation instead of fataling.
+	 */
+	public function test_get_posted_data_treats_array_valued_string_fields_as_empty(): void {
+		$original_post = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Preserve the test request.
+		$_POST         = array(
+			'billing_country'  => array( 'US' ),
+			'billing_email'    => array( 'customer@example.com' ),
+			'billing_postcode' => array( '10001' ),
+			'billing_city'     => array( 'New York' ),
+			'billing_state'    => array( 'NY' ),
+			'order_comments'   => array( 'Leave at the door' ),
+			'payment_method'   => array( WC_Gateway_COD::ID ),
+		);
+		try {
+			$posted_data = $this->sut->get_posted_data();
+		} finally {
+			$_POST = $original_post;
+		}
+
+		foreach ( array( 'billing_country', 'billing_email', 'billing_postcode', 'billing_city', 'billing_state', 'order_comments', 'payment_method' ) as $key ) {
+			$this->assertSame( '', $posted_data[ $key ], "An array-valued $key should be treated as empty." );
+		}
+
+		$errors = new WP_Error();
+		$this->sut->validate_posted_data( $posted_data, $errors );
+
+		$this->assertNotSame( '', $errors->get_error_message( 'billing_country_required' ), 'An array-valued billing country should fail required validation.' );
+		$this->assertNotSame( '', $errors->get_error_message( 'billing_email_required' ), 'An array-valued billing email should fail required validation.' );
+	}
+
+	/**
+	 * @testdox A multiselect checkout field accepts both a single string and an array of values.
+	 *
+	 * @testWith ["red", "red"]
+	 *           [["red", "blue"], "red, blue"]
+	 *
+	 * @param string|array $posted_value Value posted for the multiselect field.
+	 * @param string       $expected     Expected value in the posted data.
+	 */
+	public function test_get_posted_data_multiselect_field_accepts_string_and_array( $posted_value, string $expected ): void {
+		$this->register_extra_checkout_field(
+			'order',
+			'favourite_colours',
+			array(
+				'type'    => 'multiselect',
+				'label'   => 'Favourite colours',
+				'options' => array(
+					'red'  => 'Red',
+					'blue' => 'Blue',
+				),
+			)
+		);
+
+		$original_post = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Preserve the test request.
+		$_POST         = array( 'favourite_colours' => $posted_value );
+		try {
+			$posted_data = $this->sut->get_posted_data();
+		} finally {
+			$_POST = $original_post;
+		}
+
+		$this->assertSame( $expected, $posted_data['favourite_colours'] );
+	}
+
+	/**
 	 * Register an extra checkout field in an arbitrary fieldset, the way checkout field editor plugins do.
 	 *
 	 * Can be called more than once per test.

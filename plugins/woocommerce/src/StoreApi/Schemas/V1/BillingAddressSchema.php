@@ -55,7 +55,7 @@ class BillingAddressSchema extends AbstractAddressSchema {
 	public function sanitize_callback( $address, $request, $param ) {
 		$address = parent::sanitize_callback( $address, $request, $param );
 		if ( isset( $address['email'] ) ) {
-			$address['email'] = sanitize_email( $address['email'] );
+			$address['email'] = is_string( $address['email'] ) ? sanitize_email( $address['email'] ) : '';
 		}
 		return $address;
 	}
@@ -73,7 +73,9 @@ class BillingAddressSchema extends AbstractAddressSchema {
 		$address = (array) $address;
 		$errors  = is_wp_error( $errors ) ? $errors : new \WP_Error();
 
-		if ( ! empty( $address['email'] ) && ! is_email( $address['email'] ) ) {
+		// A non-string email (e.g. an array) already failed the parent schema check above;
+		// only run is_email() on strings so it cannot fatal on the wrong type.
+		if ( ! empty( $address['email'] ) && is_string( $address['email'] ) && ! is_email( $address['email'] ) ) {
 			$errors->add(
 				'invalid_email',
 				__( 'The provided email address is not valid', 'woocommerce' )

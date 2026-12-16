@@ -302,8 +302,9 @@ class WC_Checkout {
 	 */
 	protected function initialize_checkout_fields() {
 		// Fields are based on billing/shipping country. Grab those values but ensure they are valid for the store before using.
+		// A country posted as an array is not a country code, so fall back to the base country instead of fataling.
 		$billing_country   = $this->get_value( 'billing_country' );
-		$billing_country   = empty( $billing_country ) ? WC()->countries->get_base_country() : $billing_country;
+		$billing_country   = is_string( $billing_country ) && ! empty( $billing_country ) ? $billing_country : WC()->countries->get_base_country();
 		$allowed_countries = WC()->countries->get_allowed_countries();
 
 		if ( ! array_key_exists( $billing_country, $allowed_countries ) ) {
@@ -311,7 +312,7 @@ class WC_Checkout {
 		}
 
 		$shipping_country  = $this->get_value( 'shipping_country' );
-		$shipping_country  = empty( $shipping_country ) ? WC()->countries->get_base_country() : $shipping_country;
+		$shipping_country  = is_string( $shipping_country ) && ! empty( $shipping_country ) ? $shipping_country : WC()->countries->get_base_country();
 		$allowed_countries = WC()->countries->get_shipping_countries();
 
 		if ( ! array_key_exists( $shipping_country, $allowed_countries ) ) {
@@ -1144,7 +1145,7 @@ class WC_Checkout {
 			'terms'                              => (int) isset( $_POST['terms'] ),
 			'terms-field'                        => (int) isset( $_POST['terms-field'] ),
 			'createaccount'                      => (int) ( $this->is_registration_enabled() ? ! empty( $_POST['createaccount'] ) : false ),
-			'payment_method'                     => isset( $_POST['payment_method'] ) ? wc_clean( wp_unslash( $_POST['payment_method'] ) ) : '',
+			'payment_method'                     => isset( $_POST['payment_method'] ) && is_string( $_POST['payment_method'] ) ? wc_clean( wp_unslash( $_POST['payment_method'] ) ) : '',
 			'shipping_method'                    => isset( $_POST['shipping_method'] ) ? wc_clean( wp_unslash( $_POST['shipping_method'] ) ) : '',
 			'ship_to_different_address'          => ! empty( $_POST['ship_to_different_address'] ) && ! wc_ship_to_billing_address_only(),
 			'woocommerce_checkout_update_totals' => isset( $_POST['woocommerce_checkout_update_totals'] ),
@@ -1171,13 +1172,19 @@ class WC_Checkout {
 					$value = '';
 				}
 
+				// A string field posted as an array (e.g. billing_email[]=x) is treated as empty so
+				// validation reports it, instead of the array reaching string functions and fataling.
+				if ( is_array( $value ) && 'multiselect' !== $type && 'checkbox' !== $type ) {
+					$value = '';
+				}
+
 				if ( '' !== $value ) {
 					switch ( $type ) {
 						case 'checkbox':
 							$value = 1;
 							break;
 						case 'multiselect':
-							$value = implode( ', ', wc_clean( $value ) );
+							$value = implode( ', ', wc_clean( (array) $value ) );
 							break;
 						case 'textarea':
 							$value = wc_sanitize_textarea( $value );

@@ -480,4 +480,27 @@ class AbstractAddressSchemaTest extends WC_Unit_Test_Case {
 			'required list, zero'         => array( 'JP', '0', '060-0001', 'invalid_state', null ),
 		);
 	}
+
+	/**
+	 * @testdox Should reject an array-valued email with a validation error instead of fataling.
+	 */
+	public function test_rejects_array_email_with_validation_error(): void {
+		$address = $this->make_address( array( 'email' => array( 'jane@example.com' ) ) );
+
+		$result = $this->sut->validate_callback( $address, null, 'billing_address' );
+
+		$this->assertWPError( $result );
+		$this->assertContains( 'invalid_email', $result->get_error_codes() );
+	}
+
+	/**
+	 * @testdox Should sanitize an array-valued email to an empty string.
+	 */
+	public function test_sanitizes_array_email_to_empty_string(): void {
+		$address = $this->make_address( array( 'email' => array( 'jane@example.com' ) ) );
+
+		$result = $this->sut->sanitize_callback( $address, null, 'billing_address' );
+
+		$this->assertSame( '', $result['email'] );
+	}
 }

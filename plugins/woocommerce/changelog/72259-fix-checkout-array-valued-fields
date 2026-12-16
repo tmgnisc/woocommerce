@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Treat array-valued checkout fields as invalid on the classic and Store API checkout instead of raising a PHP error.
